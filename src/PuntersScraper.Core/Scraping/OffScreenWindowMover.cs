@@ -14,6 +14,7 @@ internal static class OffScreenWindowMover
 {
     private const int OffScreenX = -32000;
     private const int OffScreenY = -32000;
+    private const int OnScreenPosition = 60;
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
@@ -50,7 +51,11 @@ internal static class OffScreenWindowMover
     /// the first success to catch any stragglers, rather than returning the instant one window
     /// moves and potentially missing a second one that opens a moment later.
     /// </summary>
-    public static async Task TryMoveOffScreenAsync(string processName, DateTime launchedAfter, TimeSpan timeout, CancellationToken cancellationToken)
+    public static Task TryMoveOffScreenAsync(string processName, DateTime launchedAfter, TimeSpan timeout, CancellationToken cancellationToken) =>
+        TryMoveAsync(processName, launchedAfter, timeout, onScreen: false, cancellationToken);
+
+    /// <summary>As <see cref="TryMoveOffScreenAsync"/>, but can also bring the window(s) back on-screen.</summary>
+    public static async Task TryMoveAsync(string processName, DateTime launchedAfter, TimeSpan timeout, bool onScreen, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) return;
 
@@ -86,7 +91,8 @@ internal static class OffScreenWindowMover
                     GetWindowThreadProcessId(hWnd, out var pid);
                     if (pids.Contains(pid) && IsWindowVisible(hWnd) && GetParent(hWnd) == IntPtr.Zero)
                     {
-                        SetWindowPos(hWnd, IntPtr.Zero, OffScreenX, OffScreenY, 0, 0,
+                        SetWindowPos(hWnd, IntPtr.Zero,
+                            onScreen ? OnScreenPosition : OffScreenX, onScreen ? OnScreenPosition : OffScreenY, 0, 0,
                             SwpNoSize | SwpNoZOrder | SwpNoActivate);
                         movedAny = true;
                     }
