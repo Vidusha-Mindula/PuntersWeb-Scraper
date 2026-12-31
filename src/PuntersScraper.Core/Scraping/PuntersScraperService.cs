@@ -322,7 +322,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
     /// <summary>
     /// Loads the last session's cf_clearance cookie (if it hasn't expired) into the fresh
     /// profile so Cloudflare doesn't re-challenge on every run. It's tied by Cloudflare to the
-    /// browser and IP, so if either changed (e.g. after a VPN rotation) it just gets ignored and
+    /// browser and IP, so if either changed (e.g. after connecting to a VPN) it just gets ignored and
     /// the normal challenge handling takes over.
     /// </summary>
     private async Task RestoreCloudflareClearanceAsync()

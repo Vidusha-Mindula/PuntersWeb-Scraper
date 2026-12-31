@@ -896,10 +896,6 @@ public sealed partial class MainViewModel : ObservableObject
             .OrderBy(e => e.EventNumber)
             .Select(e => $"R{e.EventNumber}"));
 
-        // The retry round the VPN location was last changed for (0 = none yet this call), so it's
-        // changed once at the start of each round of retries rather than before every meeting.
-        var lastVpnRotatedRound = 0;
-
         try
         {
             await using IPuntersScraperService service = new PuntersScraperService();
@@ -940,9 +936,7 @@ public sealed partial class MainViewModel : ObservableObject
 
                 try
                 {
-                    var result = await VpnRotator.RunWithRotationOnBlockAsync(
-                        () => service.ScrapeMeetingsAsync(discipline, date, progress: progress, cancellationToken: token),
-                        progress, token);
+                    var result = await service.ScrapeMeetingsAsync(discipline, date, progress: progress, cancellationToken: token);
 
                     _lastResults[(date, discipline)] = result;
 
@@ -1012,20 +1006,6 @@ public sealed partial class MainViewModel : ObservableObject
                     List<RaceEvent> pendingEvents;
                     if (isRetry)
                     {
-                        // Every other meeting is done by now, so nothing is waiting on the
-                        // connection: change the VPN location before the first retry of this round.
-                        // If it can't be changed, retry on the current connection rather than give up.
-                        if (row.ScrapeAttempts > lastVpnRotatedRound)
-                        {
-                            lastVpnRotatedRound = row.ScrapeAttempts;
-                            progress.Report("[VPN] Changing the VPN location before retrying the meeting(s) that had failed races...");
-                            if (!await VpnRotator.RotateAsync(progress, token))
-                            {
-                                Notify("Couldn't change the VPN location",
-                                    "The VPN location could not be changed, so the failed meeting(s) are being retried on the current connection.");
-                            }
-                        }
-
                         pendingEvents = row.Meeting.Events.ToList();
                         foreach (var e in pendingEvents)
                         {
@@ -1069,9 +1049,7 @@ public sealed partial class MainViewModel : ObservableObject
                             token.ThrowIfCancellationRequested();
                             try
                             {
-                                var detail = await VpnRotator.RunWithRotationOnBlockAsync(
-                                    () => service.ScrapeRaceAsync(discipline, row.Meeting, raceEvent, progress, token),
-                                    progress, token);
+                                var detail = await service.ScrapeRaceAsync(discipline, row.Meeting, raceEvent, progress, token);
                                 if (detail.RaceId is not null) _raceDetails[detail.RaceId] = detail;
                                 row.RacesWithDetail++;
                             }
@@ -1112,8 +1090,8 @@ public sealed partial class MainViewModel : ObservableObject
                         "skipping this meeting for now, it'll be scraped again from the start after the others.");
                     Notify($"{row.MeetingName}: {missing} race(s) failed",
                         $"{row.MeetingName} ({row.Date:yyyy-MM-dd}): race(s) {MissingRaceList(row)} couldn't be scraped. " +
-                        "The other meetings are carrying on without delay. Once they're done, the VPN location will be changed " +
-                        $"and this meeting will be scraped again from the start (attempt {row.ScrapeAttempts + 1} of {MaxMeetingAttempts}).",
+                        "The other meetings are carrying on without delay. Once they're done, " +
+                        $"this meeting will be scraped again from the start (attempt {row.ScrapeAttempts + 1} of {MaxMeetingAttempts}).",
                         MeetingNotificationKey(row));
                     continue;
                 }

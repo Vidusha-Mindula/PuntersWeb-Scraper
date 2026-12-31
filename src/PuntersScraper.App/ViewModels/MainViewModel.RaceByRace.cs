@@ -131,9 +131,7 @@ public sealed partial class MainViewModel
 
                 try
                 {
-                    var result = await VpnRotator.RunWithRotationOnBlockAsync(
-                        () => service.ScrapeMeetingsAsync(discipline, date, progress: progress, cancellationToken: token),
-                        progress, token);
+                    var result = await service.ScrapeMeetingsAsync(discipline, date, progress: progress, cancellationToken: token);
 
                     foreach (var group in result.MeetingsGrouped)
                     foreach (var meeting in group.Meetings.Where(m => MatchesFilters(m, "", course)))
@@ -265,9 +263,7 @@ public sealed partial class MainViewModel
                         race.Status = "Downloading...";
                         try
                         {
-                            var detail = await VpnRotator.RunWithRotationOnBlockAsync(
-                                () => service.ScrapeRaceAsync(discipline, meetingRow.Meeting, race.Event, progress, token),
-                                progress, token);
+                            var detail = await service.ScrapeRaceAsync(discipline, meetingRow.Meeting, race.Event, progress, token);
 
                             // Export looks races up by the event id, so key by that.
                             var key = race.Event.Id ?? detail.RaceId
