@@ -1,5 +1,5 @@
 ﻿{
-    "id":  "20261231100938",
-    "title":  "v4.3.0 is out",
-    "message":  "Please update now. (1) If Punters asks to verify you are human and it does not clear by itself, the browser window now opens so you can tick the box. Scraping then continues by itself. Keep Headless unticked for this to work. (2) New \"Clear browser data\" button on the Browser tab: try it if verification keeps failing. Your own Chrome and Edge are not touched. (3) New Errors tab (for development purposes only) lists every error, and \"Download report\" saves them as a text file you can send to me. - Vidusha Mindula"
+    "id":  "20261231104344",
+    "title":  "v4.3.1 is out",
+    "message":  "Please update now. (1) The scraper browser stays hidden, including its taskbar icon, unless Punters asks you to verify you are human. If its window opens, tick the box and do not close or minimize the window: it hides again by itself. (2) If Cloudflare refuses the browser, the app now tells you after about 30 seconds instead of waiting 5 minutes. (3) Clearer messages on the Errors tab, including which browser was used. Please use Chrome or Edge, and keep Headless unticked. Updating resets your app settings, so check your download folder and auto-scrape times afterwards. - Vidusha Mindula"
 }
