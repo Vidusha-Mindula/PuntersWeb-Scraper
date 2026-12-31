@@ -1,5 +1,5 @@
 ﻿{
-    "id":  "20261103111756",
-    "title":  "v4.1.0 is out",
-    "message":  "Please update now. (1) Fixed the progress bar going past 100% and the scraper getting stuck when a race fails: that meeting is now held back, the others carry on, and it is re-scraped from the start at the end. (2) New popups and a bell icon (top right) tell you when that happens. (3) New \"Race by Race\" tab to download only the races you tick. (4) Exports now save to Downloads\\PUNTERS\\{date}\\{meeting} by default. - Vidusha Mindula"
+    "id":  "20261231100938",
+    "title":  "v4.3.0 is out",
+    "message":  "Please update now. (1) If Punters asks to verify you are human and it does not clear by itself, the browser window now opens so you can tick the box. Scraping then continues by itself. Keep Headless unticked for this to work. (2) New \"Clear browser data\" button on the Browser tab: try it if verification keeps failing. Your own Chrome and Edge are not touched. (3) New Errors tab (for development purposes only) lists every error, and \"Download report\" saves them as a text file you can send to me. - Vidusha Mindula"
 }
