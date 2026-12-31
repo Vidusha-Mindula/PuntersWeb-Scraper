@@ -56,6 +56,8 @@ public sealed class PuntersScraperService : IPuntersScraperService
     private string? _profileDir;
     private bool _headless;
     private bool _hideWindow;
+    private string _browserName = "";
+    private DateTime _launchedAtUtc;
     private DateTime? _firefoxLaunchedAt;
     private Action? _onManualVerificationNeeded;
 
@@ -74,6 +76,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
         _onManualVerificationNeeded = options.OnManualVerificationNeeded;
 
         _playwright = await Playwright.CreateAsync();
+        _launchedAtUtc = DateTime.UtcNow;
 
         // Firefox is a different engine entirely: none of Chromium's automation-fingerprint or
         // bot-detection workarounds apply to it, so it launches plain (see ScraperBrowserChoice's
@@ -99,6 +102,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
                     "firefox", launchedAt, TimeSpan.FromSeconds(20), cancellationToken);
             }
 
+            _browserName = $"Firefox {_browser.Version}";
             _context = await _browser.NewContextAsync(new BrowserNewContextOptions
             {
                 ViewportSize = new ViewportSize { Width = 1400, Height = 900 },
@@ -128,6 +132,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
             if (executablePath is not null)
             {
                 await InitViaCdpAsync(executablePath, options, cancellationToken);
+                _browserName = $"installed {options.Browser} {_cdpBrowser!.Version}";
             }
             else
             {
@@ -164,6 +169,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
                 // the browser was still sending `sec-ch-ua: "Chromium";v="149"` (its real, much
                 // newer bundled version) on every request — a UA/Client-Hints mismatch that's a
                 // well-known, highly reliable bot signal.
+                _browserName = $"built-in Chromium {_browser.Version}, because {options.Browser} was not found on this PC";
                 _context = await _browser.NewContextAsync(new BrowserNewContextOptions
                 {
                     ViewportSize = new ViewportSize { Width = 1400, Height = 900 },
@@ -177,6 +183,8 @@ public sealed class PuntersScraperService : IPuntersScraperService
 
         _navigationTimeoutMs = options.NavigationTimeoutMs;
         _settleDelayMs = options.SettleDelayMs;
+
+        if (_hideWindow) await TaskbarButton.SetVisibleAsync(_browserProcess, _launchedAtUtc, visible: false);
     }
 
     // ── CDP-attach browser init (see the comment in InitializeAsync for why) ─────────────────
@@ -434,7 +442,45 @@ public sealed class PuntersScraperService : IPuntersScraperService
                 // Best effort: without the override the scrape behaves as it did before.
             }
         }
+        else if (_hideWindow && _firefoxLaunchedAt is null && _manualVerificationLock.CurrentCount > 0)
+        {
+            // Built-in Chromium opens a window per page, each with a taskbar button. (So does
+            // Firefox, but its new windows open on-screen, so they keep theirs.)
+            // Left alone while the user is being asked to verify, so theirs doesn't disappear.
+            await TaskbarButton.SetVisibleAsync(_browserProcess, _launchedAtUtc, visible: false);
+        }
         return page;
+    }
+
+    /// <summary>Loads <paramref name="url"/>, gets past the Cloudflare check if there is one, and
+    /// waits for Punters' own app to start.</summary>
+    private async Task OpenPageAsync(
+        IPage page, string url, IProgress<string>? progress, string disciplineCode, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await page.GotoAsync(url, new PageGotoOptions
+            {
+                WaitUntil = WaitUntilState.DOMContentLoaded,
+                Timeout = _navigationTimeoutMs
+            });
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await WaitForCloudflareIfPresentAsync(page, progress, disciplineCode, cancellationToken);
+            await page.WaitForTimeoutAsync(_settleDelayMs);
+            if (await WaitForNuxtAppAsync(page)) return;
+
+            // The check can appear a moment after the page loads, too late for the look above.
+            if (!await IsCloudflareChallengeAsync(page)) return;
+            await WaitForCloudflareIfPresentAsync(page, progress, disciplineCode, cancellationToken);
+            await WaitForNuxtAppAsync(page);
+        }
+        catch (PlaywrightException ex) when (page.IsClosed || ex.Message.Contains("has been closed"))
+        {
+            throw new PuntersScrapeException(
+                "The scraper's browser was closed or stopped working before the page finished loading. " +
+                $"Leave its window open while scraping. Browser: {_browserName}.", ex);
+        }
     }
 
     public async Task<ScrapeResult> ScrapeMeetingsAsync(
@@ -461,16 +507,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
             var formGuideUrl = $"{BaseUrl}/form-guide/{FormGuidePath(discipline)}/";
             progress?.Report($"[P-{discipline.Code()}] Opening {formGuideUrl} ...");
 
-            await page.GotoAsync(formGuideUrl, new PageGotoOptions
-            {
-                WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = _navigationTimeoutMs
-            });
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await WaitForCloudflareIfPresentAsync(page, progress, discipline.Code(), cancellationToken);
-            await page.WaitForTimeoutAsync(_settleDelayMs);
-            await WaitForNuxtAppAsync(page);
+            await OpenPageAsync(page, formGuideUrl, progress, discipline.Code(), cancellationToken);
 
             // "Today" here must be Sydney's calendar day (the browser context's TimezoneId, set
             // in InitializeAsync), not the host machine's local date — Punters' date tabs
@@ -658,16 +695,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
             progress?.Report(
                 $"[P-{discipline.Code()}] Opening race {raceEvent.EventNumber} ({meeting.Name}): {raceUrl} ...");
 
-            await page.GotoAsync(raceUrl, new PageGotoOptions
-            {
-                WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = _navigationTimeoutMs
-            });
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await WaitForCloudflareIfPresentAsync(page, progress, discipline.Code(), cancellationToken);
-            await page.WaitForTimeoutAsync(_settleDelayMs);
-            await WaitForNuxtAppAsync(page);
+            await OpenPageAsync(page, raceUrl, progress, discipline.Code(), cancellationToken);
 
             var json = await ExtractRaceDetailAsync(page);
 
@@ -1184,6 +1212,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
 
             var deadline = DateTime.UtcNow.AddMinutes(5);
             var clearChecks = 0;
+            DateTime? refusedSince = null;
             while (DateTime.UtcNow < deadline)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1198,6 +1227,29 @@ public sealed class PuntersScraperService : IPuntersScraperService
                     // which would leave the user with nothing to click.
                     await SetWindowOnScreenAsync(page, true, cancellationToken);
                 }
+
+                // Cloudflare can refuse the browser outright, and then waiting longer is pointless.
+                // Leave time for the user to refresh the page and try once more, as it suggests.
+                if (await GetCloudflareRefusalCodeAsync(page) is { } code)
+                {
+                    if (refusedSince is null)
+                    {
+                        refusedSince = DateTime.UtcNow;
+                        progress?.Report(
+                            $"[P-{disciplineCode}] Verification failed (code {code}). Press F5 in the browser window to try once more.");
+                    }
+                    else if (DateTime.UtcNow - refusedSince > TimeSpan.FromSeconds(30))
+                    {
+                        throw new PuntersScrapeException(
+                            $"Cloudflare refused this browser (code {code}), so Punters could not be opened. " +
+                            $"Browser: {_browserName}.");
+                    }
+                }
+                else
+                {
+                    refusedSince = null;
+                }
+
                 if (clearChecks < 2) continue;
 
                 _lastManualVerificationUtc = DateTime.UtcNow;
@@ -1213,6 +1265,18 @@ public sealed class PuntersScraperService : IPuntersScraperService
             // Not the caller's token: the window should be hidden again on Stop as well.
             await SetWindowOnScreenAsync(page, false, CancellationToken.None);
         }
+    }
+
+    /// <summary>The error code on Punters' "Verification failed (600010)" page, or null when it
+    /// isn't showing one.</summary>
+    private static async Task<string?> GetCloudflareRefusalCodeAsync(IPage page)
+    {
+        try
+        {
+            return await page.EvaluateAsync<string?>(
+                "() => (document.body?.innerText.match(/verification failed \\((\\d+)\\)/i) || [])[1] ?? null");
+        }
+        catch { return null; /* navigating or closed */ }
     }
 
     private static async Task<bool> IsWindowOffScreenAsync(IPage page)
@@ -1259,6 +1323,7 @@ public sealed class PuntersScraperService : IPuntersScraperService
                 }
             }
 
+            if (_hideWindow) await TaskbarButton.SetVisibleAsync(_browserProcess, _launchedAtUtc, visible: onScreen);
             if (onScreen) await page.BringToFrontAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1278,19 +1343,21 @@ public sealed class PuntersScraperService : IPuntersScraperService
     /// or Punters changed something structurally), this simply times out and the existing
     /// error path reports whatever page actually ended up loaded.
     /// </summary>
-    private static async Task WaitForNuxtAppAsync(IPage page, int timeoutMs = 20_000)
+    private static async Task<bool> WaitForNuxtAppAsync(IPage page, int timeoutMs = 20_000)
     {
         try
         {
             await page.WaitForFunctionAsync(
                 "() => { const el = document.getElementById('__nuxt'); return !!(el && el.__vue_app__); }",
                 new PageWaitForFunctionOptions { Timeout = timeoutMs, PollingInterval = 500 });
+            return true;
         }
         catch (TimeoutException)
         {
             // Swallowed deliberately: the caller's own extraction script still runs afterwards
             // and reports a proper diagnostic (page title/URL/body snippet) if the app never
             // mounted, rather than failing here with a less useful bare timeout message.
+            return false;
         }
     }
 
