@@ -422,7 +422,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             VersionPickerStatus = $"Install failed: {ex.Message}";
-            LogError("App update", "", ex);
             IsInstallingVersion = false;
         }
     }
@@ -460,7 +459,6 @@ public sealed partial class MainViewModel : ObservableObject
         ContinueCommand.NotifyCanExecuteChanged();
         SearchRaceMeetingsCommand.NotifyCanExecuteChanged();
         StartRaceDownloadCommand.NotifyCanExecuteChanged();
-        ClearBrowserDataCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Moves a meeting higher in <see cref="Meetings"/> — since the race-scrape loop in
@@ -744,7 +742,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"Update failed: {ex.Message}";
-            LogError("App update", "", ex);
             IsUpdating = false;
             IsUpdateDownloadIndeterminate = false;
             UpdateDownloadPercent = 0;
@@ -821,7 +818,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (!ScraperBrowserAvailability.IsInstalled(browser))
         {
             StatusText = $"{browser} isn't available on this PC. {ScraperBrowserAvailability.InstallHint(browser)}";
-            LogError("Browser", "", StatusText);
             return;
         }
 
@@ -907,7 +903,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             await using IPuntersScraperService service = new PuntersScraperService();
-            await service.InitializeAsync(CreateScraperOptions(), token);
+            await service.InitializeAsync(new ScraperOptions { Headless = Headless, Browser = SelectedScraperBrowser }, token);
 
             // Phase 1 — list every requested date/discipline combo's meetings up front (just
             // meeting-list requests, no per-race scraping yet), so the whole list is visible —
@@ -983,7 +979,6 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     var message = $"[P-{discipline.Code()}] {date:yyyy-MM-dd}: Failed: {ex.Message}";
                     disciplineFailures.Add(message);
-                    LogError("Meeting list", $"{discipline} {date:yyyy-MM-dd}", ex);
                     StatusText = message;
                 }
             }
@@ -1026,7 +1021,6 @@ public sealed partial class MainViewModel : ObservableObject
                             progress.Report("[VPN] Changing the VPN location before retrying the meeting(s) that had failed races...");
                             if (!await VpnRotator.RotateAsync(progress, token))
                             {
-                                LogError("VPN", row.MeetingName, "The VPN location could not be changed before retrying.");
                                 Notify("Couldn't change the VPN location",
                                     "The VPN location could not be changed, so the failed meeting(s) are being retried on the current connection.");
                             }
@@ -1083,7 +1077,6 @@ public sealed partial class MainViewModel : ObservableObject
                             }
                             catch (Exception ex) when (ex is not OperationCanceledException)
                             {
-                                LogError("Race detail", $"{row.MeetingName} {row.Date:yyyy-MM-dd} ({discipline})", ex, $"R{raceEvent.EventNumber}");
                                 progress.Report(
                                     $"[P-{discipline.Code()}] Race {raceEvent.EventNumber} ({row.MeetingName}) failed, skipping: {ex.Message}");
                             }
@@ -1129,8 +1122,6 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     incompleteMeetingCount++;
                     row.Note = $"Missing {row.RaceCount - row.RacesWithDetail} race(s) after {MaxMeetingAttempts} attempts";
-                    LogError("Incomplete meeting", $"{row.MeetingName} {row.Date:yyyy-MM-dd} ({discipline})",
-                        $"Delivered without race(s) {MissingRaceList(row)} after {MaxMeetingAttempts} attempts.");
                     Notify($"{row.MeetingName}: races still missing",
                         $"{row.MeetingName} ({row.Date:yyyy-MM-dd}) still has race(s) {MissingRaceList(row)} missing after {MaxMeetingAttempts} attempts. " +
                         "It was delivered with the races that did succeed.");
@@ -1191,17 +1182,10 @@ public sealed partial class MainViewModel : ObservableObject
                     var evt = MeetingScrapedEvent.Create(
                         discipline, row.Meeting, eventCorrelationId, _settings.RabbitMqDefaultPriority, meetingObjectName, meetingSlug,
                         MachineIdentity.Current);
-                    var publishProgress = new LastMessageProgress(progress);
-                    if (await _eventPublisher.PublishMeetingScrapedAsync(evt, publishProgress, token))
-                    {
+                    if (await _eventPublisher.PublishMeetingScrapedAsync(evt, progress, token))
                         totalEventsPublishedCount++;
-                    }
                     else
-                    {
                         totalEventsFailedCount++;
-                        LogError("RabbitMQ", $"{row.MeetingName} {row.Date:yyyy-MM-dd} ({discipline})",
-                            publishProgress.Last ?? "The event could not be published.");
-                    }
                     row.EventPublished = true;
                 }
 
@@ -1290,7 +1274,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"Scrape failed: {ex.Message}";
-            LogError("Scrape", "", ex);
         }
         finally
         {
@@ -1485,7 +1468,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"S3 upload failed for {fileName}: {ex.Message}";
-            LogError("S3 upload", $"{meetingFolderName}-{fileName}", ex);
             return false;
         }
     }
@@ -1537,7 +1519,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"S3 upload failed for {fileName}: {ex.Message}";
-            LogError("S3 upload", $"{meetingFolderName}-{fileName}", ex);
             return (0, 1);
         }
     }

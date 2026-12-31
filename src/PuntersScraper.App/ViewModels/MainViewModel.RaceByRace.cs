@@ -83,7 +83,6 @@ public sealed partial class MainViewModel
         if (ScraperBrowserAvailability.IsInstalled(browser)) return true;
 
         StatusText = $"{browser} isn't available on this PC. {ScraperBrowserAvailability.InstallHint(browser)}";
-        LogError("Browser", "", StatusText);
         return false;
     }
 
@@ -122,7 +121,7 @@ public sealed partial class MainViewModel
         try
         {
             await using IPuntersScraperService service = new PuntersScraperService();
-            await service.InitializeAsync(CreateScraperOptions(), token);
+            await service.InitializeAsync(new ScraperOptions { Headless = Headless, Browser = SelectedScraperBrowser }, token);
 
             var seen = new HashSet<(Discipline Discipline, string Id)>();
 
@@ -150,7 +149,6 @@ public sealed partial class MainViewModel
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     failures.Add($"[P-{discipline.Code()}] {date:yyyy-MM-dd}: Failed: {ex.Message}");
-                    LogError("Meeting list", $"{discipline} {date:yyyy-MM-dd}", ex);
                 }
             }
 
@@ -178,7 +176,6 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             StatusText = $"Search failed: {ex.Message}";
-            LogError("Race by Race search", "", ex);
         }
         finally
         {
@@ -248,7 +245,7 @@ public sealed partial class MainViewModel
         try
         {
             await using IPuntersScraperService service = new PuntersScraperService();
-            await service.InitializeAsync(CreateScraperOptions(), token);
+            await service.InitializeAsync(new ScraperOptions { Headless = Headless, Browser = SelectedScraperBrowser }, token);
 
             foreach (var (meetingRow, races) in work)
             {
@@ -282,7 +279,6 @@ public sealed partial class MainViewModel
                         catch (Exception ex) when (ex is not OperationCanceledException)
                         {
                             race.Status = $"Failed: {ex.Message}";
-                            LogError("Race detail", $"{meetingRow.MeetingName} ({discipline})", ex, $"R{race.RaceNumber}");
                             failed++;
                             progress.Report(
                                 $"[P-{discipline.Code()}] Race {race.RaceNumber} ({meetingRow.MeetingName}) failed: {ex.Message}");
@@ -338,7 +334,6 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             StatusText = $"Download failed: {ex.Message}";
-            LogError("Race by Race download", "", ex);
         }
         finally
         {

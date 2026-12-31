@@ -22,16 +22,9 @@ public sealed class ScraperOptions
     /// (non-headless) browser — which is what gets past bot-detection reliably — but never
     /// actually appears on screen or steals focus. This is the recommended way to run
     /// "invisibly": true headless mode gets blocked, but you also don't want a visible window
-    /// popping up. Has no effect when Headless is true. Defaults to true. The one exception: if
-    /// Cloudflare needs a person to tick its checkbox, the window is shown until that's done.
+    /// popping up. Has no effect when Headless is true. Defaults to true.
     /// </summary>
     public bool HideWindow { get; set; } = true;
-
-    /// <summary>
-    /// Called when the browser window has been shown because Cloudflare needs a person to tick
-    /// its checkbox, so the app can alert the user. May be called from any thread.
-    /// </summary>
-    public Action? OnManualVerificationNeeded { get; set; }
 
     /// <summary>
     /// Page navigation timeout in milliseconds.

@@ -1,9 +1,7 @@
 using System.Collections.ObjectModel;
-using System.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PuntersScraper.Shared.Scraping;
 
 namespace PuntersScraper.App.ViewModels;
 
@@ -76,21 +74,6 @@ public sealed partial class MainViewModel
             RetireToast(oldest, read: false);
         }
     }
-
-    /// <summary>Scraper options from the current UI choices, alerting the user if Cloudflare needs
-    /// them to tick its checkbox.</summary>
-    private ScraperOptions CreateScraperOptions() => new()
-    {
-        Headless = Headless,
-        Browser = SelectedScraperBrowser,
-        OnManualVerificationNeeded = () =>
-        {
-            SystemSounds.Exclamation.Play();
-            Notify("Verification needed",
-                "Punters is asking to verify you are human. Tick the box in the browser window that just opened. " +
-                "Scraping continues by itself afterwards.");
-        }
-    };
 
     /// <summary>One key per meeting, shared by every notice about it.</summary>
     private static string MeetingNotificationKey(MeetingRow row) =>

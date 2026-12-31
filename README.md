@@ -40,18 +40,6 @@ don't want to see the browser window, but expect it to be less reliable. When he
 `HideWindow` is set (the default), the window is positioned off-screen so it never actually
 appears or steals focus.
 
-**Cloudflare check:** if Punters' "Verify you are human" check doesn't clear within about 20
-seconds, the browser window moves on-screen and the app alerts the user, who has 5 minutes to
-tick the box. Scraping then continues and the window is hidden again. This needs Headless
-unticked, as a headless browser has no window to show.
-
-**Errors tab (for development purposes only):** lists every error since the app was opened (time, area, meeting, race, message).
-**Download report** saves them all, with technical details, as a text file.
-
-**Clear browser data** (Browser tab) deletes the scraper browser's cache, cookies and saved
-Cloudflare clearance, never the user's own Chrome/Edge data. Each session already starts with a
-fresh profile, so this mainly helps when the saved clearance has gone bad.
-
 **Scope/limitation:** Punters' own UI only exposes a handful of named date tabs (Yesterday,
 Today + a few days ahead) before folding everything else into date-picker navigation this
 scraper doesn't automate. Requesting a date outside that window throws a clear

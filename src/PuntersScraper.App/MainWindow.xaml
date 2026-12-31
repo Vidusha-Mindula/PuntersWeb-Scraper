@@ -711,20 +711,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource PanelBrush}" CornerRadius="10" BorderBrush="{StaticResource BorderBrush2}"
-                            BorderThickness="1" Padding="16,14" Margin="0,14,0,0">
-                        <StackPanel>
-                            <TextBlock Text="Clear browser data" FontWeight="Bold" Margin="0,0,0,4" />
-                            <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,10"
-                                       Text="Deletes the scraper browser's cache, cookies and saved Cloudflare pass. Your own Chrome and Edge are not touched. Try it if verification keeps failing; if scraping works, leave it alone, because you may be asked to verify again." />
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Clear browser data" Width="160" Style="{StaticResource SecondaryButton}" Command="{Binding ClearBrowserDataCommand}"
-                                        ToolTip="Only available while nothing is being scraped." />
-                                <TextBlock Text="{Binding BrowserDataStatus}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource SubtleTextBrush}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
                     <!-- Lets the user install any past release on demand, not just whatever the
                          automatic update banner offers — this is also how a downgrade is done:
                          pick an older version below and click Install. -->
@@ -756,46 +742,6 @@
 
             <TabItem Header="Bucket">
                 <components:BucketView />
-            </TabItem>
-
-            <TabItem Header="{Binding ErrorsTabHeader}">
-                <Grid Margin="0,4,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
-                        <Button DockPanel.Dock="Right" Content="Clear" Width="90" Style="{StaticResource SecondaryButton}" Command="{Binding ClearErrorsCommand}"
-                                ToolTip="Empties this list. Download the report first if you need to keep it." />
-                        <Button DockPanel.Dock="Right" Content="Download report" Width="150" Style="{StaticResource PrimaryButton}" Command="{Binding DownloadErrorReportCommand}" Margin="0,0,10,0"
-                                ToolTip="Saves every error below, with its technical details, as a text file." />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="For development purposes only" FontWeight="Bold" Foreground="{StaticResource AccentHoverBrush}" Margin="0,0,0,2" />
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}"
-                                       Text="Every error since the app was opened, newest first. An error stays here even if a later retry worked." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="10"
-                            BorderBrush="{StaticResource BorderBrush2}" BorderThickness="1" ClipToBounds="True">
-                        <DataGrid ItemsSource="{Binding Errors}" AutoGenerateColumns="False"
-                                  IsReadOnly="True" CanUserAddRows="False" GridLinesVisibility="Horizontal"
-                                  BorderThickness="0" HeadersVisibility="Column">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Time" Binding="{Binding Time, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="145" />
-                                <DataGridTextColumn Header="Area" Binding="{Binding Area}" Width="140" />
-                                <DataGridTextColumn Header="Meeting / file" Binding="{Binding Subject}" Width="220" />
-                                <DataGridTextColumn Header="Race" Binding="{Binding Race}" Width="55" />
-                                <DataGridTextColumn Header="Error" Binding="{Binding Message}" Width="*" MinWidth="200">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="TextWrapping" Value="Wrap" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Border>
-                </Grid>
             </TabItem>
         </TabControl>
 
